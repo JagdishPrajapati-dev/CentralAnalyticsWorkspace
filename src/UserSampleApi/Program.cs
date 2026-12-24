@@ -1,41 +1,33 @@
+using CentralAnalytics.SDK.Abstractions;
+using CentralAnalytics.SDK.Extensions;
+using UserSampleApi.Middleware;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddControllers();
+
+builder.Services.AddCentralAnalyticsLogging(opt =>
+{
+    opt.ConnectionString = builder.Configuration.GetConnectionString("AnalyticsDb")
+        ?? "Server=(localdb)\\MSSQLLocalDB;Database=CentralAnalyticsTestDb;Trusted_Connection=True,TrustServerCertificate=True;";
+    opt.ApplicationName = "UserSampleApi";
+    opt.Environment = builder.Environment.EnvironmentName;
+    opt.SchemaName = "analytics";
+});
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+app.UseMiddleware<CorrelationIdMiddleware>();
 
-app.UseHttpsRedirection();
+app.MapGet("/analytics/logs", async(
+    [AsParameters] LogQueryFilter filter,
+    IAnalyticsQueryService queryService,
+    CancellationToken ct)=> Results.Ok(await queryService.GetOperationLogsAsync(filter,ct)));
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+app.MapGet("/analytics/audits", async (
+    [AsParameters] CrudAuditQueryFilter filter,
+    IAnalyticsQueryService queryService,
+    CancellationToken ct) => Results.Ok(await queryService.GetCrudAuditLogsAsync(filter, ct)));
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
+app.MapControllers();
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
