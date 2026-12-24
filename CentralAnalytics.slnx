@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CentralAnalytics.SDK/CentralAnalytics.SDK.csproj" />
+    <Project Path="src/UserSampleApi/UserSampleApi.csproj" />
+  </Folder>
+</Solution>
