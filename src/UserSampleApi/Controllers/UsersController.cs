@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using CentralAnalytics.SDK.Abstractions;
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +36,7 @@ namespace UserSampleApi.Controllers
 
             _logger.LogCrud("User", CrudOperation.Create, id.ToString(), actorId: "api-caller", changes: user, correlationId: CorrelationId);
             _logger.Log("Information", "UserController.Create", $"Created user {id}", new {id,request.Email},CorrelationId);
+            _logger.TrackEvent("user_created", category: "Users", entityType: "User", entityId: id.ToString(), path: "/User", httpMethod: "POST", statusCode: 201, correlationId: CorrelationId);
 
             return CreatedAtAction(nameof(GetById), new { id }, user);
         }
