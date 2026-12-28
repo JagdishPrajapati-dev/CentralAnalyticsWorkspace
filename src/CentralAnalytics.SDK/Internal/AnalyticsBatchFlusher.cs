@@ -110,7 +110,7 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
 
     private void DrainAvailable(List<OperationLogEntity> logs, List<CrudAuditLogEntity> audits)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
 
         while ((logs.Count + audits.Count) < _options.BatchSize &&
                _channel.Channel.Reader.TryRead(out var item))

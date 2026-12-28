@@ -1,0 +1,11 @@
+@CentralAnalytics.Api_HostAddress = http://localhost:5078
+
+GET {{CentralAnalytics.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{CentralAnalytics.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

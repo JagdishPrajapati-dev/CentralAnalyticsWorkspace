@@ -1,102 +1,109 @@
-﻿using System.Collections.Concurrent;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-using CentralAnalytics.SDK.Abstractions;
-using Microsoft.AspNetCore.Mvc;
 using UserSampleApi.Middleware;
+using UserSampleApi.Services;
 
-namespace UserSampleApi.Controllers
+namespace UserSampleApi.Controllers;
+
+[ApiController]
+[Route("User")]
+public sealed class UsersController : ControllerBase
 {
-    [ApiController]
-    [Route("User")]
-    public class UsersController : Controller
-    {
-        private static readonly ConcurrentDictionary<Guid, UserDto> Users = new();
+    private readonly IUserService _userService;
 
-        private readonly IAppLogService _logger;
+    public UsersController(IUserService userService) => _userService = userService;
 
-        public UsersController(IAppLogService logger) => _logger = logger;
-
-        private string CorrelationId => HttpContext.Items.TryGetValue(CorrelationIdMiddleware.ItemKey, out var val) && val is string s
+    private string CorrelationId =>
+        HttpContext.Items.TryGetValue(CorrelationIdMiddleware.ItemKey, out var val) && val is string s
             ? s
             : HttpContext.TraceIdentifier;
 
-        [HttpGet]
-        public ActionResult<IEnumerable<UserDto>> GetAll()
+    private string ActorId =>
+        Request.Headers.TryGetValue("X-Actor-Id", out var header) && !string.IsNullOrWhiteSpace(header)
+            ? header.ToString()
+            : User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "api-caller";
+
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<UserDto>>> GetAll(CancellationToken ct) =>
+        Ok(await _userService.GetAllAsync(CorrelationId, ct));
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<UserDto>> GetById(Guid id, CancellationToken ct)
+    {
+        var user = await _userService.GetByIdAsync(id, CorrelationId, ActorId, ct);
+        return user is null ? NotFound() : Ok(user);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<UserDto>> Create([FromBody] CreateUserRequest request, CancellationToken ct)
+    {
+        try
         {
-            _logger.Log("Information", "UserController.GetAll", "Listed users", correlationId: CorrelationId);
-            return Ok(Users.Values.OrderBy(u => u.Name));
+            var created = await _userService.CreateAsync(request, CorrelationId, ActorId, ct);
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = created.Id },
+                new
+                {
+                    message = "User created successfully.",
+                    data = created
+                });
         }
-
-        [HttpPost]
-        public ActionResult<UserDto> Create([FromBody] CreateUserRequest request)
+        catch (DbUpdateException)
         {
-            var id = Guid.NewGuid();
-            var user = new UserDto(id, request.Name, request.Email, request.Role ?? "User");
-            Users[id] = user;
-
-            _logger.LogCrud("User", CrudOperation.Create, id.ToString(), actorId: "api-caller", changes: user, correlationId: CorrelationId);
-            _logger.Log("Information", "UserController.Create", $"Created user {id}", new {id,request.Email},CorrelationId);
-
-            return CreatedAtAction(nameof(GetById), new { id }, user);
-        }
-
-        [HttpGet("{id:guid}")]
-        public ActionResult<UserDto> GetById(Guid id)
-        {
-            if(!Users.TryGetValue(id, out var user))
-            {
-                _logger.Log("Warning", "UserController.GetById", $"User {id} not found", correlationId: CorrelationId);
-                return NotFound();
-            }
-
-            _logger.LogCrud("User",CrudOperation.Read, id.ToString(), actorId: "api-caller", correlationId:CorrelationId);
-            return Ok(user);
-        }
-
-        [HttpPut("{id:guid}")]
-        public ActionResult<UserDto> Replace(Guid id, [FromBody] CreateUserRequest request)
-        {
-            if (!Users.TryGetValue(id, out var existing))
-                return NotFound();
-
-            var updated = new UserDto(id, request.Name, request.Email, request.Role ?? "User");
-            Users[id] = updated;
-
-            _logger.LogCrud("User", CrudOperation.Update, id.ToString(), actorId: "api-caller",
-                changes: new {Before = existing, After = updated}, correlationId:CorrelationId);
-
-            return Ok(updated);
-        }
-
-        [HttpPatch("{id:guid}")]
-        public ActionResult<UserDto> Patch(Guid id, [FromBody] PatchUserRequest request)
-        {
-            if (!Users.TryGetValue(id, out var existing))
-                return NotFound();
-            var updated = existing with
-            {
-                Name = request.Name ?? existing.Name,
-                Email = request.Email ?? existing.Email,
-                Role = request.Role ?? existing.Role
-            };
-
-            Users[id] = updated;
-
-            _logger.LogCrud("User", CrudOperation.Update, id.ToString(), actorId: "api-caller", changes: new { Before = existing, After = updated }, correlationId: CorrelationId);
-            return Ok(updated);
-        }
-
-        [HttpDelete("{id:guid}")]
-        public IActionResult Delete(Guid id)
-        {
-            if (!Users.TryRemove(id, out var removed))
-                return NotFound();
-            _logger.LogCrud("User", CrudOperation.Delete, id.ToString(), actorId: "api-caller", changes: removed, correlationId: CorrelationId);
-            return NoContent();
+            return Conflict(new { message = "A user with this email already exists." });
         }
     }
 
-    public sealed record CreateUserRequest(string Name, string Email, string? Role);
-    public sealed record PatchUserRequest(string? Name, string? Email, string? Role);
-    public sealed record UserDto(Guid Id, string Name, string Email, string Role);
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<UserDto>> Replace(Guid id, [FromBody] CreateUserRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var updated = await _userService.ReplaceAsync(id, request, CorrelationId, ActorId, ct);
+            return updated is null
+            ? NotFound(new { message = "User not found." })
+            : Ok(new
+            {
+                message = "User updated successfully.",
+                data = updated
+            });
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new { message = "A user with this email already exists." });
+        }
+    }
+
+    [HttpPatch("{id:guid}")]
+    public async Task<ActionResult<UserDto>> Patch(Guid id, [FromBody] PatchUserRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var updated = await _userService.PatchAsync(id, request, CorrelationId, ActorId, ct);
+            return updated is null
+            ? NotFound(new { message = "User not found." })
+            : Ok(new
+            {
+                message = "User partially updated successfully.",
+                data = updated
+            });
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new { message = "A user with this email already exists." });
+        }
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var deleted = await _userService.DeleteAsync(id, CorrelationId, ActorId, ct);
+
+        if (!deleted)
+            return NotFound(new { message = "User not found." });
+
+        return Ok(new { message = "User deleted successfully." });
+    }
 }

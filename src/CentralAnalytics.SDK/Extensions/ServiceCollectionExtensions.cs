@@ -2,8 +2,10 @@
 using CentralAnalytics.SDK.Configuration;
 using CentralAnalytics.SDK.Data;
 using CentralAnalytics.SDK.Internal;
+using CentralAnalytics.SDK.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace CentralAnalytics.SDK.Extensions
 {
@@ -30,6 +32,9 @@ namespace CentralAnalytics.SDK.Extensions
             services.AddHostedService(sp => sp.GetRequiredService<AnalyticsBatchFlusher>());
 
             services.AddScoped<IAnalyticsQueryService, AnalyticsQueryService>();
+
+            services.AddSingleton<IAnalyticsLogSink, AnalyticsLogSink>();
+            services.AddSingleton<ILoggerProvider, AnalyticsLoggerProvider>();
 
             return services;
         }
