@@ -9,7 +9,7 @@ builder.Services.AddControllers();
 builder.Services.AddCentralAnalyticsLogging(opt =>
 {
     opt.ConnectionString = builder.Configuration.GetConnectionString("AnalyticsDb")
-        ?? "Server=(localdb)\\MSSQLLocalDB;Database=CentralAnalyticsTestDb;Trusted_Connection=True,TrustServerCertificate=True;";
+        ?? "Server=(localdb)\\MSSQLLocalDB;Database=CentralAnalyticsTestDb;Trusted_Connection=True;TrustServerCertificate=True;";
     opt.ApplicationName = "UserSampleApi";
     opt.Environment = builder.Environment.EnvironmentName;
     opt.SchemaName = "analytics";

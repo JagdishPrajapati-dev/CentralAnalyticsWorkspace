@@ -11,7 +11,7 @@ public sealed class DesignTimeAnalyticsDbContextFactory : IDesignTimeDbContextFa
     {
         var options = new CentralAnalyticsOptions
         {
-            ConnectionString = "Server=localhost;Database=CentralAnalyticsTestDb;Trusted_Connection=True;TrustServerCertificate=True;",
+            ConnectionString = "Server=(localdb)\\MSSQLLocalDB;Database=CentralAnalyticsTestDb;Trusted_Connection=True;TrustServerCertificate=True;",
             SchemaName = "analytics"
         };
 
