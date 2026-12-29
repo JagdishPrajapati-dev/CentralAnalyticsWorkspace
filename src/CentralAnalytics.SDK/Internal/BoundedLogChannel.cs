@@ -23,4 +23,5 @@ internal sealed class BoundedLogChannel
 
     public bool TryEnqueue(LogEntry entry) => Channel.Writer.TryWrite(entry);
     public bool TryEnqueue(CrudAuditEntry entry) => Channel.Writer.TryWrite(entry);
+    public bool TryEnqueue(AnalyticsEventEntry entry) => Channel.Writer.TryWrite(entry);
 }

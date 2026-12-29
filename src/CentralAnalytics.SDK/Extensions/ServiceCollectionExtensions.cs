@@ -7,36 +7,44 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace CentralAnalytics.SDK.Extensions
+namespace CentralAnalytics.SDK.Extensions;
+
+public static class ServiceCollectionExtensions
 {
-    public static class ServiceCollectionExtensions
-    {
-        public static IServiceCollection AddCentralAnalyticsLogging(
+    public static IServiceCollection AddCentralAnalyticsLogging(
         this IServiceCollection services,
         Action<CentralAnalyticsOptions> configure)
+    {
+        services.Configure(configure);
+
+        var tempOptions = new CentralAnalyticsOptions();
+        configure(tempOptions);
+
+        var schema = string.IsNullOrWhiteSpace(tempOptions.SchemaName) ? "analytics" : tempOptions.SchemaName;
+
+        services.AddDbContext<AnalyticsDbContext>(dbOpt =>
+            dbOpt.UseSqlServer(tempOptions.ConnectionString, sql =>
+                sql.MigrationsHistoryTable("__CentralAnalyticsMigrationsHistory", schema)));
+
+        services.AddSingleton<BoundedLogChannel>();
+        services.AddSingleton<AnalyticsBatchFlusher>();
+        services.AddSingleton<IAppLogService>(sp => sp.GetRequiredService<AnalyticsBatchFlusher>());
+        services.AddHostedService(sp => sp.GetRequiredService<AnalyticsBatchFlusher>());
+
+        if (tempOptions.EnableAutoMigrations)
+            services.AddHostedService<AnalyticsMigrationHostedService>();
+
+        if (tempOptions.CaptureILogger)
         {
-            services.Configure(configure);
-
-            var tempOptions = new CentralAnalyticsOptions();
-            configure(tempOptions);
-
-            var schema = string.IsNullOrWhiteSpace(tempOptions.SchemaName) ? "analytics" : tempOptions.SchemaName;
-
-            services.AddDbContext<AnalyticsDbContext>(dbOpt =>
-                dbOpt.UseSqlServer(tempOptions.ConnectionString, sql =>
-                    sql.MigrationsHistoryTable("__CentralAnalyticsMigrationsHistory", schema)));
-
-            services.AddSingleton<BoundedLogChannel>();
-            services.AddSingleton<AnalyticsBatchFlusher>();
-            services.AddSingleton<IAppLogService>(sp => sp.GetRequiredService<AnalyticsBatchFlusher>());
-            services.AddHostedService(sp => sp.GetRequiredService<AnalyticsBatchFlusher>());
-
-            services.AddScoped<IAnalyticsQueryService, AnalyticsQueryService>();
-
             services.AddSingleton<IAnalyticsLogSink, AnalyticsLogSink>();
             services.AddSingleton<ILoggerProvider, AnalyticsLoggerProvider>();
-
-            return services;
         }
+
+        services.AddHostedService<AnalyticsRollupHostedService>();
+        services.AddHostedService<AnalyticsRetentionHostedService>();
+
+        services.AddScoped<IAnalyticsQueryService, AnalyticsQueryService>();
+
+        return services;
     }
 }

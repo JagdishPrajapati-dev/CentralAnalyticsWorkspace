@@ -10,7 +10,8 @@ var connectionString = builder.Configuration.GetConnectionString("AnalyticsDb")
     ?? throw new InvalidOperationException("ConnectionStrings:AnalyticsDb is required.");
 
 builder.Services.AddDbContext<AnalyticsDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlServer(connectionString, sql =>
+        sql.MigrationsHistoryTable("__CentralAnalyticsMigrationsHistory", "analytics")));
 
 builder.Services.AddSingleton<AnalyticsIngestionQueue>();
 builder.Services.AddHostedService<AnalyticsApiFlusher>();
@@ -32,7 +33,7 @@ app.Use(async (context, next) =>
 
 app.UseMiddleware<ApiKeyMiddleware>();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTime.Now }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTime.UtcNow }));
 
 // Phase 1 Ingestion: Batch Operation Logs
 app.MapPost("/api/v1/analytics/logs/batch", (

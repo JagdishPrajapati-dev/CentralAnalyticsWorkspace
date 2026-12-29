@@ -1,4 +1,3 @@
-using CentralAnalytics.SDK.Abstractions;
 using CentralAnalytics.SDK.Extensions;
 using Microsoft.EntityFrameworkCore;
 using UserSampleApi.Data;
@@ -24,6 +23,9 @@ builder.Services.AddCentralAnalyticsLogging(opt =>
     opt.ApplicationName = "UserSampleApi";
     opt.Environment = builder.Environment.EnvironmentName;
     opt.SchemaName = "analytics";
+    opt.EnableAutoMigrations = true;
+    opt.CaptureILogger = true;
+    opt.CaptureHttpRequests = true;
 });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -45,18 +47,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseCentralAnalyticsTracking();
 
-app.MapGet("/analytics/logs", async (
-    [AsParameters] LogQueryFilter filter,
-    IAnalyticsQueryService queryService,
-    CancellationToken ct) =>
-    Results.Ok(await queryService.GetOperationLogsAsync(filter, ct)));
-
-app.MapGet("/analytics/audits", async (
-    [AsParameters] CrudAuditQueryFilter filter,
-    IAnalyticsQueryService queryService,
-    CancellationToken ct) =>
-    Results.Ok(await queryService.GetCrudAuditLogsAsync(filter, ct)));
+// Read-only endpoints: /analytics/logs, /audits, /events, /rollups, /summary, /timeseries, /schema
+app.MapCentralAnalyticsEndpoints("/analytics");
 
 app.MapControllers();
 

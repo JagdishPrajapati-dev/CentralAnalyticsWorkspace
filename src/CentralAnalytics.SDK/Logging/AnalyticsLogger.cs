@@ -88,7 +88,7 @@ internal sealed class AnalyticsLogger : ILogger
                 CorrelationId: correlationId,
                 Source: "ILogger",
                 MetadataJson: metadataJson,
-                TimestampUtc: DateTime.Now);
+                TimestampUtc: DateTime.UtcNow);
 
             if (!_sink.TryEnqueue(entry))
             {
@@ -160,7 +160,7 @@ internal sealed class AnalyticsLogger : ILogger
 
     private static void TryRecordFallbackFailure(string category, EventId eventId, Exception ex)
     {
-        var diagnostic = $"[{DateTime.Now:O}] AnalyticsLogger failure in '{category}' (EventId={eventId.Id}): {ex.GetType().Name}: {ex.Message}";
+        var diagnostic = $"[{DateTime.UtcNow:O}] AnalyticsLogger failure in '{category}' (EventId={eventId.Id}): {ex.GetType().Name}: {ex.Message}";
         var safeDiagnostic = SecretRedactor.RedactAndCap(diagnostic, 1024);
         DiagnosticRingBuffer.Record(safeDiagnostic);
     }

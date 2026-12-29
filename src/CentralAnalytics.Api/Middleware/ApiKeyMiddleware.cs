@@ -13,15 +13,13 @@ public sealed class ApiKeyMiddleware(RequestDelegate next, IConfiguration config
         }
 
         var expectedKey = config["AnalyticsApi:ApiKey"];
-        if (!string.IsNullOrWhiteSpace(expectedKey))
+        if (string.IsNullOrWhiteSpace(expectedKey) ||
+            !context.Request.Headers.TryGetValue(HeaderName, out var provided) ||
+            !string.Equals(provided.ToString(), expectedKey, StringComparison.Ordinal))
         {
-            if (!context.Request.Headers.TryGetValue(HeaderName, out var provided) ||
-                !string.Equals(provided.ToString(), expectedKey, StringComparison.Ordinal))
-            {
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await context.Response.WriteAsJsonAsync(new { error = "Invalid or missing API key." });
-                return;
-            }
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { error = "Invalid or missing API key." });
+            return;
         }
 
         await next(context);

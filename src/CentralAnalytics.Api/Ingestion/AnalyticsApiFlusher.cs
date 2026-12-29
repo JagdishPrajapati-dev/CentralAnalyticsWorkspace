@@ -1,5 +1,6 @@
-﻿using CentralAnalytics.SDK.Data; 
+﻿using CentralAnalytics.SDK.Data;
 using CentralAnalytics.SDK.Data.Entities;
+using CentralAnalytics.SDK.Internal;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.Channels;
 
@@ -69,6 +70,8 @@ public sealed class AnalyticsApiFlusher : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AnalyticsDbContext>();
 
+            const int maxTextLength = 8_000;
+
             if (logBatch.Count > 0)
             {
                 var entities = logBatch.Select(x => new OperationLogEntity
@@ -78,12 +81,12 @@ public sealed class AnalyticsApiFlusher : BackgroundService
                     Environment = x.Environment,
                     Level = x.Level,
                     Category = x.Category,
-                    Message = x.Message,
-                    Exception = x.Exception,
+                    Message = SecretRedactor.RedactAndCap(x.Message, maxTextLength),
+                    Exception = x.Exception is null ? null : SecretRedactor.RedactAndCap(x.Exception, maxTextLength),
                     CorrelationId = x.CorrelationId,
                     Source = x.Source ?? "ApiIngest",
-                    MetadataJson = x.MetadataJson,
-                    TimestampUtc = x.TimestampUtc ?? DateTime.Now
+                    MetadataJson = x.MetadataJson is null ? null : SecretRedactor.RedactAndCap(x.MetadataJson, maxTextLength),
+                    TimestampUtc = x.TimestampUtc ?? DateTime.UtcNow
                 });
                 await db.Set<OperationLogEntity>().AddRangeAsync(entities, ct);
             }
@@ -99,8 +102,8 @@ public sealed class AnalyticsApiFlusher : BackgroundService
                     RecordId = x.RecordId,
                     ActorId = x.ActorId,
                     CorrelationId = x.CorrelationId,
-                    ChangesJson = x.ChangesJson,
-                    TimestampUtc = x.TimestampUtc ?? DateTime.Now
+                    ChangesJson = x.ChangesJson is null ? null : SecretRedactor.RedactAndCap(x.ChangesJson, maxTextLength),
+                    TimestampUtc = x.TimestampUtc ?? DateTime.UtcNow
                 });
                 await db.Set<CrudAuditLogEntity>().AddRangeAsync(audits, ct);
             }

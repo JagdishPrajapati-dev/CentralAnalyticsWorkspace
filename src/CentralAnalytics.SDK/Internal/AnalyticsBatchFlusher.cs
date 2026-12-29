@@ -37,7 +37,7 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
             Source: "Manual",
             CorrelationId: correlationId,
             UserId: userId,
-            MetadataJson: metadata is null ? null : JsonSerializer.Serialize(metadata)));
+            MetadataJson: SerializeSafe(metadata)));
 
     public bool LogError(string category, Exception exception, string? message = null, object? metadata = null, string? correlationId = null, string? userId = null)
         => _channel.TryEnqueue(new LogEntry(
@@ -48,7 +48,7 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
             Exception: exception.ToString(),
             CorrelationId: correlationId,
             UserId: userId,
-            MetadataJson: metadata is null ? null : JsonSerializer.Serialize(metadata)));
+            MetadataJson: SerializeSafe(metadata)));
 
     public bool LogCrud(string entityName, CrudOperation operation, string? recordId, string? actorId = null, object? changes = null, string? correlationId = null)
         => _channel.TryEnqueue(new CrudAuditEntry(
@@ -57,12 +57,80 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
             RecordId: recordId,
             ActorId: actorId,
             CorrelationId: correlationId,
-            ChangesJson: changes is null ? null : JsonSerializer.Serialize(changes)));
+            ChangesJson: SerializeSafe(changes)));
+
+    public bool TrackEvent(
+        string eventName,
+        string category = "General",
+        string? entityType = null,
+        string? entityId = null,
+        string? path = null,
+        string? httpMethod = null,
+        int? statusCode = null,
+        double? durationMs = null,
+        string? referrer = null,
+        string? userId = null,
+        string? sessionId = null,
+        string? correlationId = null,
+        decimal? numericValue = null,
+        string? currency = null,
+        object? properties = null)
+        => _channel.TryEnqueue(new AnalyticsEventEntry(
+            EventName: eventName,
+            Category: category,
+            EntityType: entityType,
+            EntityId: entityId,
+            Path: path,
+            HttpMethod: httpMethod,
+            StatusCode: statusCode,
+            DurationMs: durationMs,
+            Referrer: referrer,
+            UserId: userId,
+            SessionId: sessionId,
+            CorrelationId: correlationId,
+            NumericValue: numericValue,
+            Currency: currency,
+            PropertiesJson: SerializeSafe(properties)));
+
+    public bool TrackPageView(
+        string path,
+        string? entityType = null,
+        string? entityId = null,
+        string? referrer = null,
+        string? userId = null,
+        string? sessionId = null,
+        string? correlationId = null,
+        double? durationMs = null,
+        object? properties = null)
+        => TrackEvent(
+            eventName: "page_view",
+            category: "Navigation",
+            entityType: entityType,
+            entityId: entityId,
+            path: path,
+            httpMethod: "GET",
+            statusCode: 200,
+            durationMs: durationMs,
+            referrer: referrer,
+            userId: userId,
+            sessionId: sessionId,
+            correlationId: correlationId,
+            properties: properties);
+
+    private static string? SerializeSafe(object? value)
+    {
+        if (value is null)
+            return null;
+        if (value is string s)
+            return s;
+        return JsonSerializer.Serialize(value);
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var logs = new List<OperationLogEntity>(_options.BatchSize);
         var audits = new List<CrudAuditLogEntity>(_options.BatchSize);
+        var events = new List<AnalyticsEventEntity>(_options.BatchSize);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -73,14 +141,14 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
                     using var timerCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                     timerCts.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.FlushIntervalSeconds)));
 
-                    DrainAvailable(logs, audits);
+                    DrainAvailable(logs, audits, events);
 
                     try
                     {
-                        while ((logs.Count + audits.Count) < _options.BatchSize &&
+                        while ((logs.Count + audits.Count + events.Count) < _options.BatchSize &&
                                await _channel.Channel.Reader.WaitToReadAsync(timerCts.Token))
                         {
-                            DrainAvailable(logs, audits);
+                            DrainAvailable(logs, audits, events);
                         }
                     }
                     catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
@@ -88,9 +156,10 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
                         // Flush interval reached
                     }
 
-                    await FlushAsync(logs, audits, CancellationToken.None);
+                    await FlushAsync(logs, audits, events, CancellationToken.None);
                     logs.Clear();
                     audits.Clear();
+                    events.Clear();
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -104,15 +173,18 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
             }
         }
 
-        DrainAvailable(logs, audits);
-        await FlushAsync(logs, audits, CancellationToken.None);
+        DrainAvailable(logs, audits, events);
+        await FlushAsync(logs, audits, events, CancellationToken.None);
     }
 
-    private void DrainAvailable(List<OperationLogEntity> logs, List<CrudAuditLogEntity> audits)
+    private void DrainAvailable(
+        List<OperationLogEntity> logs,
+        List<CrudAuditLogEntity> audits,
+        List<AnalyticsEventEntity> events)
     {
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
 
-        while ((logs.Count + audits.Count) < _options.BatchSize &&
+        while ((logs.Count + audits.Count + events.Count) < _options.BatchSize &&
                _channel.Channel.Reader.TryRead(out var item))
         {
             switch (item)
@@ -151,13 +223,42 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
                         TimestampUtc = now
                     });
                     break;
+
+                case AnalyticsEventEntry evt:
+                    events.Add(new AnalyticsEventEntity
+                    {
+                        Id = Guid.NewGuid(),
+                        ApplicationName = _options.ApplicationName,
+                        Environment = _options.Environment,
+                        EventName = evt.EventName,
+                        Category = evt.Category,
+                        EntityType = evt.EntityType,
+                        EntityId = evt.EntityId,
+                        Path = evt.Path,
+                        HttpMethod = evt.HttpMethod,
+                        StatusCode = evt.StatusCode,
+                        DurationMs = evt.DurationMs,
+                        Referrer = evt.Referrer,
+                        UserId = evt.UserId,
+                        SessionId = evt.SessionId,
+                        CorrelationId = evt.CorrelationId,
+                        NumericValue = evt.NumericValue,
+                        Currency = evt.Currency,
+                        PropertiesJson = evt.PropertiesJson is null ? null : SecretRedactor.RedactAndCap(evt.PropertiesJson, _options.MaxTextLength),
+                        TimestampUtc = now
+                    });
+                    break;
             }
         }
     }
 
-    private async Task FlushAsync(List<OperationLogEntity> logs, List<CrudAuditLogEntity> audits, CancellationToken ct)
+    private async Task FlushAsync(
+        List<OperationLogEntity> logs,
+        List<CrudAuditLogEntity> audits,
+        List<AnalyticsEventEntity> events,
+        CancellationToken ct)
     {
-        if (logs.Count == 0 && audits.Count == 0)
+        if (logs.Count == 0 && audits.Count == 0 && events.Count == 0)
             return;
 
         using var scope = _scopeFactory.CreateScope();
@@ -168,6 +269,9 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
 
         if (audits.Count > 0)
             await db.CrudAuditLogs.AddRangeAsync(audits, ct);
+
+        if (events.Count > 0)
+            await db.AnalyticsEvents.AddRangeAsync(events, ct);
 
         await db.SaveChangesAsync(ct);
     }
