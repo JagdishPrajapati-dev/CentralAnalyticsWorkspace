@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Abstractions;
+using CentralAnalytics.SDK.Abstractions;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Concurrent;

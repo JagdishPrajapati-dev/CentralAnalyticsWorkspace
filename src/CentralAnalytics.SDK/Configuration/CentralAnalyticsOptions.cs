@@ -1,4 +1,4 @@
-﻿namespace CentralAnalytics.SDK.Configuration;
+namespace CentralAnalytics.SDK.Configuration;
 
 public class CentralAnalyticsOptions
 {

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using CentralAnalytics.SDK.Abstractions;
 using CentralAnalytics.SDK.Configuration;
 using CentralAnalytics.SDK.Data;

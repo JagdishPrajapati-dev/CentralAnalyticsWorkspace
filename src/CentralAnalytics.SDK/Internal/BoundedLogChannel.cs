@@ -1,4 +1,4 @@
-﻿using System.Threading.Channels;
+using System.Threading.Channels;
 using CentralAnalytics.SDK.Abstractions;
 using CentralAnalytics.SDK.Configuration;
 using Microsoft.Extensions.Options;

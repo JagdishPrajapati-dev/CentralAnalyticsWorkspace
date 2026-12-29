@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Data.Entities;
+using CentralAnalytics.SDK.Data.Entities;
 
 namespace CentralAnalytics.SDK.Abstractions;
 
@@ -96,6 +96,55 @@ public sealed record TableSchemaMetadataDto(
     string TableName,
     IReadOnlyList<ColumnMetadataDto> Columns);
 
+public sealed record GrowthComparisonDto(
+    string? EventName,
+    int PeriodDays,
+    DateTime CurrentFromUtc,
+    DateTime CurrentToUtc,
+    long CurrentCount,
+    long PreviousCount,
+    long GrowthDelta,
+    double GrowthPercent,
+    long CurrentReach,
+    long PreviousReach,
+    double ReachGrowthPercent,
+    decimal CurrentValue,
+    decimal PreviousValue,
+    double ValueGrowthPercent);
+
+public sealed record EntityInsightsDto(
+    string EntityType,
+    string EntityId,
+    long Views,
+    long Reach,
+    long Likes,
+    long Comments,
+    long Shares,
+    long Saves,
+    long TotalEngagement,
+    double EngagementRatePercent,
+    decimal TotalValue,
+    IReadOnlyDictionary<string, long> EventBreakdown);
+
+public sealed record TopContentItemDto(
+    string EntityType,
+    string EntityId,
+    long Views,
+    long Reach,
+    long TotalEngagement,
+    double EngagementRatePercent,
+    decimal TotalValue);
+
+public sealed record ActivityBucketDto(
+    string Label,
+    long EventCount,
+    long UniqueUsers);
+
+public sealed record AudienceActivityDto(
+    int PeriodDays,
+    IReadOnlyList<ActivityBucketDto> ByHourUtc,
+    IReadOnlyList<ActivityBucketDto> ByDayOfWeek);
+
 public interface IAnalyticsQueryService
 {
     Task<PagedResult<OperationLogEntity>> GetOperationLogsAsync(
@@ -121,6 +170,30 @@ public interface IAnalyticsQueryService
     Task<IReadOnlyList<TimeSeriesPointDto>> GetTimeSeriesAsync(
         SummaryQueryFilter filter,
         string? eventName = null,
+        CancellationToken cancellationToken = default);
+
+    Task<GrowthComparisonDto> GetGrowthInsightsAsync(
+        string? applicationName = null,
+        string? eventName = null,
+        int days = 7,
+        CancellationToken cancellationToken = default);
+
+    Task<EntityInsightsDto> GetEntityInsightsAsync(
+        string entityType,
+        string entityId,
+        string? applicationName = null,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<TopContentItemDto>> GetTopContentInsightsAsync(
+        string? entityType = null,
+        string? applicationName = null,
+        int days = 30,
+        int topCount = 10,
+        CancellationToken cancellationToken = default);
+
+    Task<AudienceActivityDto> GetAudienceActivityAsync(
+        string? applicationName = null,
+        int days = 30,
         CancellationToken cancellationToken = default);
 
     IReadOnlyList<TableSchemaMetadataDto> GetSchemaMetadata();

@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using CentralAnalytics.SDK.Internal;
 using Microsoft.Extensions.Logging;

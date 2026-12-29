@@ -1,4 +1,4 @@
-﻿namespace CentralAnalytics.Api.Middleware;
+namespace CentralAnalytics.Api.Middleware;
 
 public sealed class ApiKeyMiddleware(RequestDelegate next, IConfiguration config)
 {

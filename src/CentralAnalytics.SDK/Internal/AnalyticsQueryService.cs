@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Abstractions;
+using CentralAnalytics.SDK.Abstractions;
 using CentralAnalytics.SDK.Data;
 using CentralAnalytics.SDK.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -280,6 +280,231 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
             .ToListAsync(cancellationToken);
 
         return points;
+    }
+
+    public async Task<GrowthComparisonDto> GetGrowthInsightsAsync(
+        string? applicationName = null,
+        string? eventName = null,
+        int days = 7,
+        CancellationToken cancellationToken = default)
+    {
+        var periodDays = Math.Clamp(days, 1, 365);
+        var currentTo = DateTime.UtcNow;
+        var currentFrom = currentTo.AddDays(-periodDays);
+        var previousFrom = currentFrom.AddDays(-periodDays);
+
+        var baseQuery = _db.AnalyticsEvents.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(applicationName))
+            baseQuery = baseQuery.Where(x => x.ApplicationName == applicationName);
+
+        if (!string.IsNullOrWhiteSpace(eventName))
+            baseQuery = baseQuery.Where(x => x.EventName == eventName);
+
+        var currentQuery = baseQuery.Where(x => x.TimestampUtc >= currentFrom && x.TimestampUtc <= currentTo);
+        var previousQuery = baseQuery.Where(x => x.TimestampUtc >= previousFrom && x.TimestampUtc < currentFrom);
+
+        var currentCount = await currentQuery.LongCountAsync(cancellationToken);
+        var previousCount = await previousQuery.LongCountAsync(cancellationToken);
+
+        var currentReach = await currentQuery
+            .Where(x => x.UserId != null || x.SessionId != null)
+            .Select(x => x.UserId ?? x.SessionId)
+            .Distinct()
+            .LongCountAsync(cancellationToken);
+
+        var previousReach = await previousQuery
+            .Where(x => x.UserId != null || x.SessionId != null)
+            .Select(x => x.UserId ?? x.SessionId)
+            .Distinct()
+            .LongCountAsync(cancellationToken);
+
+        var currentValue = await currentQuery.SumAsync(x => x.NumericValue ?? 0m, cancellationToken);
+        var previousValue = await previousQuery.SumAsync(x => x.NumericValue ?? 0m, cancellationToken);
+
+        return new GrowthComparisonDto(
+            EventName: eventName,
+            PeriodDays: periodDays,
+            CurrentFromUtc: currentFrom,
+            CurrentToUtc: currentTo,
+            CurrentCount: currentCount,
+            PreviousCount: previousCount,
+            GrowthDelta: currentCount - previousCount,
+            GrowthPercent: CalcGrowthPercent(currentCount, previousCount),
+            CurrentReach: currentReach,
+            PreviousReach: previousReach,
+            ReachGrowthPercent: CalcGrowthPercent(currentReach, previousReach),
+            CurrentValue: currentValue,
+            PreviousValue: previousValue,
+            ValueGrowthPercent: CalcGrowthPercent((double)currentValue, (double)previousValue));
+    }
+
+    public async Task<EntityInsightsDto> GetEntityInsightsAsync(
+        string entityType,
+        string entityId,
+        string? applicationName = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _db.AnalyticsEvents.AsNoTracking()
+            .Where(x => x.EntityType == entityType && x.EntityId == entityId);
+
+        if (!string.IsNullOrWhiteSpace(applicationName))
+            query = query.Where(x => x.ApplicationName == applicationName);
+
+        var rows = await query
+            .GroupBy(x => x.EventName)
+            .Select(g => new
+            {
+                EventName = g.Key,
+                Count = g.LongCount(),
+                Value = g.Sum(x => x.NumericValue ?? 0m)
+            })
+            .ToListAsync(cancellationToken);
+
+        var reach = await query
+            .Where(x => x.UserId != null || x.SessionId != null)
+            .Select(x => x.UserId ?? x.SessionId)
+            .Distinct()
+            .LongCountAsync(cancellationToken);
+
+        var breakdown = rows.ToDictionary(r => r.EventName, r => r.Count, StringComparer.OrdinalIgnoreCase);
+
+        long CountOf(params string[] names) =>
+            names.Sum(n => breakdown.TryGetValue(n, out var c) ? c : 0L);
+
+        var views = CountOf("page_view", "view", "impression");
+        var likes = CountOf("like", "liked");
+        var comments = CountOf("comment", "commented");
+        var shares = CountOf("share", "shared");
+        var saves = CountOf("save", "saved", "bookmark");
+        var totalEngagement = likes + comments + shares + saves;
+        var denominator = reach > 0 ? reach : views;
+        var engagementRate = denominator > 0 ? Math.Round((double)totalEngagement / denominator * 100d, 2) : 0d;
+        var totalValue = rows.Sum(r => r.Value);
+
+        return new EntityInsightsDto(
+            EntityType: entityType,
+            EntityId: entityId,
+            Views: views,
+            Reach: reach,
+            Likes: likes,
+            Comments: comments,
+            Shares: shares,
+            Saves: saves,
+            TotalEngagement: totalEngagement,
+            EngagementRatePercent: engagementRate,
+            TotalValue: totalValue,
+            EventBreakdown: breakdown);
+    }
+
+    public async Task<IReadOnlyList<TopContentItemDto>> GetTopContentInsightsAsync(
+        string? entityType = null,
+        string? applicationName = null,
+        int days = 30,
+        int topCount = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var periodDays = Math.Clamp(days, 1, 365);
+        var limit = Math.Clamp(topCount, 1, 100);
+        var since = DateTime.UtcNow.AddDays(-periodDays);
+
+        var query = _db.AnalyticsEvents.AsNoTracking()
+            .Where(x => x.TimestampUtc >= since && x.EntityType != null && x.EntityId != null);
+
+        if (!string.IsNullOrWhiteSpace(applicationName))
+            query = query.Where(x => x.ApplicationName == applicationName);
+
+        if (!string.IsNullOrWhiteSpace(entityType))
+            query = query.Where(x => x.EntityType == entityType);
+
+        var raw = await query
+            .Select(x => new
+            {
+                EntityType = x.EntityType!,
+                EntityId = x.EntityId!,
+                x.EventName,
+                Viewer = x.UserId ?? x.SessionId,
+                Value = x.NumericValue ?? 0m
+            })
+            .ToListAsync(cancellationToken);
+
+        var viewEvents = new HashSet<string>(["page_view", "view", "impression"], StringComparer.OrdinalIgnoreCase);
+        var engagementEvents = new HashSet<string>(["like", "liked", "comment", "commented", "share", "shared", "save", "saved", "bookmark"], StringComparer.OrdinalIgnoreCase);
+
+        return raw
+            .GroupBy(x => (x.EntityType, x.EntityId))
+            .Select(g =>
+            {
+                var views = g.LongCount(x => viewEvents.Contains(x.EventName));
+                var reach = g.Where(x => x.Viewer != null).Select(x => x.Viewer!).Distinct().LongCount();
+                var engagement = g.LongCount(x => engagementEvents.Contains(x.EventName));
+                var denominator = reach > 0 ? reach : views;
+                var rate = denominator > 0 ? Math.Round((double)engagement / denominator * 100d, 2) : 0d;
+
+                return new TopContentItemDto(
+                    EntityType: g.Key.EntityType,
+                    EntityId: g.Key.EntityId,
+                    Views: views,
+                    Reach: reach,
+                    TotalEngagement: engagement,
+                    EngagementRatePercent: rate,
+                    TotalValue: g.Sum(x => x.Value));
+            })
+            .OrderByDescending(x => x.TotalEngagement)
+            .ThenByDescending(x => x.Views)
+            .Take(limit)
+            .ToList();
+    }
+
+    public async Task<AudienceActivityDto> GetAudienceActivityAsync(
+        string? applicationName = null,
+        int days = 30,
+        CancellationToken cancellationToken = default)
+    {
+        var periodDays = Math.Clamp(days, 1, 365);
+        var since = DateTime.UtcNow.AddDays(-periodDays);
+
+        var query = _db.AnalyticsEvents.AsNoTracking()
+            .Where(x => x.TimestampUtc >= since);
+
+        if (!string.IsNullOrWhiteSpace(applicationName))
+            query = query.Where(x => x.ApplicationName == applicationName);
+
+        var raw = await query
+            .Select(x => new
+            {
+                x.TimestampUtc,
+                Viewer = x.UserId ?? x.SessionId
+            })
+            .ToListAsync(cancellationToken);
+
+        var byHour = Enumerable.Range(0, 24)
+            .Select(hour =>
+            {
+                var slice = raw.Where(x => x.TimestampUtc.Hour == hour).ToList();
+                var unique = slice.Where(x => x.Viewer != null).Select(x => x.Viewer!).Distinct().LongCount();
+                return new ActivityBucketDto($"{hour:D2}:00", slice.Count, unique);
+            })
+            .ToList();
+
+        var byDay = Enum.GetValues<DayOfWeek>()
+            .Select(dow =>
+            {
+                var slice = raw.Where(x => x.TimestampUtc.DayOfWeek == dow).ToList();
+                var unique = slice.Where(x => x.Viewer != null).Select(x => x.Viewer!).Distinct().LongCount();
+                return new ActivityBucketDto(dow.ToString(), slice.Count, unique);
+            })
+            .ToList();
+
+        return new AudienceActivityDto(periodDays, byHour, byDay);
+    }
+
+    private static double CalcGrowthPercent(double current, double previous)
+    {
+        if (previous <= 0)
+            return current > 0 ? 100d : 0d;
+
+        return Math.Round((current - previous) / previous * 100d, 2);
     }
 
     public IReadOnlyList<TableSchemaMetadataDto> GetSchemaMetadata()

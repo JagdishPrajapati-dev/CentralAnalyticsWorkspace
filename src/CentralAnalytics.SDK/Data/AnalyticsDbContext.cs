@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Configuration;
+using CentralAnalytics.SDK.Configuration;
 using CentralAnalytics.SDK.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;

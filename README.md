@@ -15,6 +15,10 @@ Reusable, headless, SQL Server-backed logging, CRUD auditing, and product/traffi
 - `GET /analytics/summary` — KPI totals, error count, unique users/sessions, avg latency, top events & paths
 - `GET /analytics/timeseries` — daily trend points (optional `?eventName=...`)
 - `GET /analytics/schema` — runtime EF Core table & column metadata
+- `GET /analytics/insights/growth` — period-over-period growth % (events, reach, value)
+- `GET /analytics/insights/entity?entityType=Post&entityId=42` — views, reach, likes, comments, shares, saves, engagement rate %, and full breakdown
+- `GET /analytics/insights/top-content` — top-performing posts/products ranked by engagement & views
+- `GET /analytics/insights/active-hours` — audience activity by hour (UTC) and day of week
 
 ## Final Steps (Requires .NET 10 SDK)
 ```powershell

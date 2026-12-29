@@ -57,6 +57,51 @@ public static class EndpointRouteBuilderExtensions
         group.MapGet("/schema", (IAnalyticsQueryService queryService) =>
             Results.Ok(queryService.GetSchemaMetadata()));
 
+        // Instagram Insights-style analytics endpoints
+        group.MapGet("/insights/growth", async (
+            string? applicationName,
+            string? eventName,
+            int? days,
+            IAnalyticsQueryService queryService,
+            CancellationToken ct) =>
+            Results.Ok(await queryService.GetGrowthInsightsAsync(
+                applicationName,
+                eventName,
+                days is null or <= 0 ? 7 : days.Value,
+                ct)));
+
+        group.MapGet("/insights/entity", async (
+            string entityType,
+            string entityId,
+            string? applicationName,
+            IAnalyticsQueryService queryService,
+            CancellationToken ct) =>
+            Results.Ok(await queryService.GetEntityInsightsAsync(entityType, entityId, applicationName, ct)));
+
+        group.MapGet("/insights/top-content", async (
+            string? entityType,
+            string? applicationName,
+            int? days,
+            int? topCount,
+            IAnalyticsQueryService queryService,
+            CancellationToken ct) =>
+            Results.Ok(await queryService.GetTopContentInsightsAsync(
+                entityType,
+                applicationName,
+                days is null or <= 0 ? 30 : days.Value,
+                topCount is null or <= 0 ? 10 : topCount.Value,
+                ct)));
+
+        group.MapGet("/insights/active-hours", async (
+            string? applicationName,
+            int? days,
+            IAnalyticsQueryService queryService,
+            CancellationToken ct) =>
+            Results.Ok(await queryService.GetAudienceActivityAsync(
+                applicationName,
+                days is null or <= 0 ? 30 : days.Value,
+                ct)));
+
         return group;
     }
 }
