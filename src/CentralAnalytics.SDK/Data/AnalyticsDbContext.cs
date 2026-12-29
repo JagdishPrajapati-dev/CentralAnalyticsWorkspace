@@ -1,5 +1,6 @@
 ﻿using CentralAnalytics.SDK.Configuration;
 using CentralAnalytics.SDK.Data.Entities;
+using CentralAnalytics.SDK.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -17,6 +18,7 @@ namespace CentralAnalytics.SDK.Data
 
         public DbSet<OperationLogEntity> OperationLogs => Set<OperationLogEntity>();
         public DbSet<CrudAuditLogEntity> CrudAuditLogs => Set<CrudAuditLogEntity>();
+        public DbSet<PageEventEntity> PageEvents => Set<PageEventEntity>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -36,7 +38,7 @@ namespace CentralAnalytics.SDK.Data
                 e.HasIndex(x => x.CorrelationId);
             });
 
-            modelBuilder.Entity<CrudAuditLogEntity>(e => 
+            modelBuilder.Entity<CrudAuditLogEntity>(e =>
             {
                 e.ToTable("CrudAuditLogs", _schema);
                 e.HasKey(x => x.Id);
@@ -47,6 +49,28 @@ namespace CentralAnalytics.SDK.Data
                 e.Property(x => x.ActorId).HasMaxLength(100);
                 e.Property(x => x.CorrelationId).HasMaxLength(100);
                 e.HasIndex(x => new { x.ApplicationName, x.EntityName, x.TimestampUtc });
+            });
+
+            modelBuilder.Entity<PageEventEntity>(entity =>
+            {
+                entity.ToTable("PageEvents", _schema);
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.ApplicationName).HasMaxLength(128).IsRequired();
+                entity.Property(x => x.EventType).HasMaxLength(64).IsRequired();
+                entity.Property(x => x.ContentType).HasMaxLength(64).IsRequired();
+                entity.Property(x => x.ContentId).HasMaxLength(128);
+                entity.Property(x => x.Path).HasMaxLength(512).IsRequired();
+                entity.Property(x => x.SessionId).HasMaxLength(128);
+                entity.Property(x => x.ActorId).HasMaxLength(128);
+                entity.Property(x => x.Referrer).HasMaxLength(1024);
+                entity.Property(x => x.CorrelationId).HasMaxLength(128);
+
+                entity.HasIndex(x => new { x.ApplicationName, x.ContentType, x.TimestampUtc })
+                    .HasDatabaseName("IX_PageEvents_ApplicationName_ContentType_TimestampUtc");
+
+                entity.HasIndex(x => new { x.ContentId, x.EventType, x.TimestampUtc })
+                    .HasDatabaseName("IX_PageEvents_ContentId_EventType_TimestampUtc");
             });
         }
     }

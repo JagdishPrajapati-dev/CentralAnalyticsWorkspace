@@ -32,7 +32,7 @@ app.Use(async (context, next) =>
 
 app.UseMiddleware<ApiKeyMiddleware>();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTime.Now }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow }));
 
 // Phase 1 Ingestion: Batch Operation Logs
 app.MapPost("/api/v1/analytics/logs/batch", (
@@ -100,7 +100,7 @@ app.MapGet("/api/v1/analytics/logs", async (
         .Take(pageSize)
         .ToListAsync(ct);
 
-    return Results.Ok(new PagedResult<OperationLogEntity>(items, total, page, pageSize));
+    return Results.Ok(new CentralAnalytics.SDK.Abstractions.PagedResult<OperationLogEntity>(items, total, page, pageSize));
 });
 
 // Read-only Query: CRUD Audit Logs
@@ -125,7 +125,7 @@ app.MapGet("/api/v1/analytics/audits", async (
         .Take(pageSize)
         .ToListAsync(ct);
 
-    return Results.Ok(new PagedResult<CrudAuditLogEntity>(items, total, page, pageSize));
+    return Results.Ok(new CentralAnalytics.SDK.Abstractions.PagedResult<CrudAuditLogEntity>(items, total, page, pageSize));
 });
 
 app.Run();

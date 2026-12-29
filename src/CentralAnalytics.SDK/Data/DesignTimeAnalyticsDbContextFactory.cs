@@ -10,11 +10,11 @@ public sealed class DesignTimeAnalyticsDbContextFactory : IDesignTimeDbContextFa
     public AnalyticsDbContext CreateDbContext(string[] args)
     {
         var connectionString =
-            GetArgValue(args, "--connection-string")
-            ?? Environment.GetEnvironmentVariable("ConnectionStrings__AnalyticsLogsDb")
-            ?? Environment.GetEnvironmentVariable("ConnectionStrings__AnalyticsDb")
-            ?? Environment.GetEnvironmentVariable("CENTRALANALYTICS_CONNECTION_STRING")
-            ?? "Server=(localdb)\\MSSQLLocalDB;Database=CentralAnalytics_Users;Trusted_Connection=True;TrustServerCertificate=True;";
+    GetArgValue(args, "--connection-string")
+    ?? Environment.GetEnvironmentVariable("CENTRALANALYTICS_CONNECTION_STRING")
+    ?? Environment.GetEnvironmentVariable("ConnectionStrings__CentralAnalytics")
+    ?? throw new InvalidOperationException(
+        "Pass --connection-string or set CENTRALANALYTICS_CONNECTION_STRING for design-time DbContext creation.");
 
         var schemaName =
             GetArgValue(args, "--schema")
