@@ -7,8 +7,8 @@ public sealed record LogQueryFilter(
     string? Level = null,
     string? CorrelationId = null,
     string? Search = null,
-    DateTime? FromUtc = null,
-    DateTime? ToUtc = null,
+    DateTime? FromDate = null,
+    DateTime? ToDate = null,
     int Page = 1,
     int PageSize = 50);
 
@@ -19,8 +19,8 @@ public sealed record CrudAuditQueryFilter(
     string? RecordId = null,
     string? ActorId = null,
     string? CorrelationId = null,
-    DateTime? FromUtc = null,
-    DateTime? ToUtc = null,
+    DateTime? FromDate = null,
+    DateTime? ToDate = null,
     int Page = 1,
     int PageSize = 50);
 

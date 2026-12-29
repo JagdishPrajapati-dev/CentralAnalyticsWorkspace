@@ -34,11 +34,11 @@ namespace CentralAnalytics.SDK.Internal
             if (!string.IsNullOrWhiteSpace(filter.Search))
                 query = query.Where(x => x.Message.Contains(filter.Search) || x.Category.Contains(filter.Search)); 
             
-            if (filter.FromUtc.HasValue)
-                query = query.Where(x => x.TimestampUtc <= filter.FromUtc.Value);
+            if (filter.FromDate.HasValue)
+                query = query.Where(x => x.TimestampUtc <= filter.FromDate.Value);
 
-            if (filter.ToUtc.HasValue)
-                query = query.Where(x => x.TimestampUtc <= filter.ToUtc.Value);
+            if (filter.ToDate.HasValue)
+                query = query.Where(x => x.TimestampUtc <= filter.ToDate.Value);
 
 
             var total = await query.CountAsync(cancellationToken);
@@ -78,11 +78,11 @@ namespace CentralAnalytics.SDK.Internal
             if (!string.IsNullOrWhiteSpace(filter.CorrelationId))
                 query = query.Where(x => x.CorrelationId == filter.CorrelationId);
 
-            if (filter.FromUtc.HasValue)
-                query = query.Where(x => x.TimestampUtc >= filter.FromUtc.Value);
+            if (filter.FromDate.HasValue)
+                query = query.Where(x => x.TimestampUtc >= filter.FromDate.Value);
 
-            if (filter.ToUtc.HasValue)
-                query = query.Where(x => x.TimestampUtc <= filter.ToUtc.Value);
+            if (filter.ToDate.HasValue)
+                query = query.Where(x => x.TimestampUtc <= filter.ToDate.Value);
 
             var total = await query.CountAsync(cancellationToken);
             var items = await query

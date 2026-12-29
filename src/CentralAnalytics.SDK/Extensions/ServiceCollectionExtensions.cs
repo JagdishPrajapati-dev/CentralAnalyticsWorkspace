@@ -33,8 +33,11 @@ namespace CentralAnalytics.SDK.Extensions
 
             services.AddScoped<IAnalyticsQueryService, AnalyticsQueryService>();
 
-            services.AddSingleton<IAnalyticsLogSink, AnalyticsLogSink>();
-            services.AddSingleton<ILoggerProvider, AnalyticsLoggerProvider>();
+            if (tempOptions.CaptureILogger)
+            {
+                services.AddSingleton<IAnalyticsLogSink, AnalyticsLogSink>();
+                services.AddSingleton<ILoggerProvider, AnalyticsLoggerProvider>();
+            }
 
             return services;
         }

@@ -7,27 +7,21 @@ using UserSampleApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var analyticsLogsConnectionString =
-    builder.Configuration.GetConnectionString("AnalyticsLogsDb")
-    ?? builder.Configuration.GetConnectionString("AnalyticsDb")
-    ?? throw new InvalidOperationException(
-        "Missing ConnectionStrings:AnalyticsLogsDb or AnalyticsDb.");
-
-var applicationConnectionString =
+var connectionString =
     builder.Configuration.GetConnectionString("AnalyticsDb")
     ?? throw new InvalidOperationException(
         "Missing ConnectionStrings:AnalyticsDb.");
 
 builder.Services.AddCentralAnalyticsLogging(opt =>
 {
-    opt.ConnectionString = analyticsLogsConnectionString;
+    opt.ConnectionString = connectionString;
     opt.ApplicationName = "UserSampleApi";
     opt.Environment = builder.Environment.EnvironmentName;
     opt.SchemaName = "analytics";
 });
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(applicationConnectionString));
+    options.UseSqlServer(connectionString));
 
 builder.Services.AddScoped<IUserService, UserService>();
 

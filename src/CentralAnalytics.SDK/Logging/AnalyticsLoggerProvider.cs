@@ -20,7 +20,7 @@ namespace CentralAnalytics.SDK.Logging;
         _sink = sink;
         _filter = filter ?? ((category, level) => 
         level >= LogLevel.Information && 
-        !category.StartsWith("CentralAnalysis.SDK", StringComparison.Ordinal) && 
+        !category.StartsWith("CentralAnalytics.SDK", StringComparison.Ordinal) && 
         !category.StartsWith("Microsoft.EntityFrameworkCore",StringComparison.Ordinal));
         }
     public ILogger CreateLogger(string categoryName) => _loggers.GetOrAdd(categoryName, name => new AnalyticsLogger(name, _sink, _filter));
