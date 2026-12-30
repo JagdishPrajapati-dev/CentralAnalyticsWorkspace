@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CentralAnalytics.SDK.Extensions;
+using Microsoft.EntityFrameworkCore;
 using UserSampleApi.Models;
 
 namespace UserSampleApi.Data;
@@ -13,6 +14,8 @@ public sealed class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<UserEntity>(entity =>
         {
             entity.ToTable("Users", "dbo");
@@ -22,5 +25,9 @@ public sealed class AppDbContext : DbContext
             entity.Property(u => u.Role).HasMaxLength(64).IsRequired();
             entity.HasIndex(u => u.Email).IsUnique();
         });
+
+        // One-line integration: creates OperationLogs, CrudAuditLogs, and PageEvents
+        // under the isolated 'analytics' schema when this app runs its EF Core migrations.
+        modelBuilder.ApplyCentralAnalyticsModel("analytics");
     }
 }
