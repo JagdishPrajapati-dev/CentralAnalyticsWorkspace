@@ -3,6 +3,7 @@ using System.Text.Json;
 using CentralAnalytics.SDK.Configuration;
 using CentralAnalytics.SDK.Data.Entities;
 using CentralAnalytics.SDK.Ingestion;
+using CentralAnalytics.SDK.Internal;
 using CentralAnalytics.SDK.Logging;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -194,15 +195,22 @@ internal sealed class AnalyticsAuditSaveChangesInterceptor
             return;
 
         var httpContext = _httpContextAccessor.HttpContext;
+        var reqScope = RequestLogContext.Current;
 
         var actorId =
             httpContext?.User?.FindFirst(
                 System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-            ?? httpContext?.User?.FindFirst("sub")?.Value;
+            ?? httpContext?.User?.FindFirst("sub")?.Value
+            ?? httpContext?.User?.Identity?.Name
+            ?? reqScope?.UserId;
 
         var correlationId =
-            AnalyticsCorrelationContext.Current
-            ?? httpContext?.Request.Headers["X-Correlation-ID"].FirstOrDefault();
+            reqScope?.CorrelationId
+            ?? AnalyticsCorrelationContext.Current
+            ?? (httpContext?.Items.TryGetValue("CorrelationId", out var itemVal) == true ? itemVal?.ToString() : null)
+            ?? httpContext?.Request.Headers["X-Correlation-Id"].FirstOrDefault();
+
+        var maxTextLength = _options.MaxTextLength > 0 ? _options.MaxTextLength : 8_000;
 
         foreach (var change in changes)
         {
@@ -216,8 +224,14 @@ internal sealed class AnalyticsAuditSaveChangesInterceptor
                 var recordId = string.Join(
                     ",",
                     primaryKey.Properties.Select(
-                        p => change.Entry.Property(p.Name).CurrentValue?.ToString()
+                        p =>
+                        {
+                            var prop = change.Entry.Property(p.Name);
+                            return (change.Operation == "Deleted" ? prop.OriginalValue : prop.CurrentValue ?? prop.OriginalValue)?.ToString();
+                        }
                     ));
+
+                var rawJson = JsonSerializer.Serialize(change.Values, JsonOptions);
 
                 var audit = new CrudAuditLogEntity
                 {
@@ -228,10 +242,8 @@ internal sealed class AnalyticsAuditSaveChangesInterceptor
                     RecordId = recordId,
                     ActorId = actorId,
                     CorrelationId = correlationId,
-                    ChangesJson = JsonSerializer.Serialize(
-                        change.Values,
-                        JsonOptions),
-                    Timestamp = DateTime.Now
+                    ChangesJson = SecretRedactor.RedactAndCap(rawJson, maxTextLength),
+                    Timestamp = DateTime.UtcNow
                 };
 
                 if (!_queue.TryEnqueueAudit(audit))

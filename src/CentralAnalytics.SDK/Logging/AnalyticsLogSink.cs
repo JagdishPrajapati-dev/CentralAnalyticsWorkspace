@@ -20,16 +20,18 @@ internal sealed class AnalyticsLogSink : IAnalyticsLogSink
 
     public bool TryEnqueue(AnalyticsLogEntry entry)
     {
+        var req = RequestLogContext.Current;
+
         var logEntry = new LogEntry(
             Level: entry.Level,
             Category: entry.Category,
             Message: entry.Message,
             Source: entry.Source ?? "ILogger",
             Exception: entry.Exception,
-            CorrelationId: entry.CorrelationId,
-            RequestPath: null,
-            StatusCode: null,
-            UserId: null,
+            CorrelationId: entry.CorrelationId ?? req?.CorrelationId ?? AnalyticsCorrelationContext.Current,
+            RequestPath: req?.RequestPath,
+            StatusCode: req?.GetStatusCode?.Invoke(),
+            UserId: req?.UserId,
             MetadataJson: entry.MetadataJson);
 
         return _channel.TryEnqueue(logEntry);

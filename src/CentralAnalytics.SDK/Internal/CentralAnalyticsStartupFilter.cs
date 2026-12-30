@@ -61,60 +61,92 @@ internal sealed class CentralAnalyticsStartupFilter : IStartupFilter
                     var tracker = context.RequestServices.GetService(typeof(IPageAnalyticsTracker)) as IPageAnalyticsTracker;
                     var logService = context.RequestServices.GetService(typeof(IAppLogService)) as IAppLogService;
 
+                    var previousCorrelation = AnalyticsCorrelationContext.Current;
+                    AnalyticsCorrelationContext.Current = correlationId;
+
                     var sw = Stopwatch.StartNew();
-                    try
+                    using (RequestLogContext.Push(context, correlationId))
                     {
-                        await nextMiddleware();
-                        sw.Stop();
+                        try
+                        {
+                            await nextMiddleware();
+                            sw.Stop();
 
-                        RequestLogContext.RefreshUser(context.User);
+                            RequestLogContext.RefreshUser(context.User);
 
-                        var actorId = context.User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User?.Identity?.Name;
-                        
-                        var routeId = context.Request.RouteValues.TryGetValue("id", out var idVal) ? idVal?.ToString()
-                            : context.Request.RouteValues.TryGetValue("postId", out var postIdVal) ? postIdVal?.ToString()
-                            : context.Request.RouteValues.TryGetValue("slug", out var slugVal) ? slugVal?.ToString()
-                            : null;
-                        
-                        var contentType = path.StartsWith("/api/posts", StringComparison.OrdinalIgnoreCase) && routeId is not null
-                            ? "Post"
-                            : path.StartsWith("/api/categories", StringComparison.OrdinalIgnoreCase) && routeId is not null
-                                ? "Category"
-                                : path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase) && routeId is not null
-                                    ? "User"
-                                    : "Route";
+                            var actorId = context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
+                                ?? context.User?.FindFirstValue("sub")
+                                ?? context.User?.Identity?.Name;
 
-                        tracker?.TrackPageEvent(new PageEventEntry(
-                            EventType: HttpMethods.IsGet(context.Request.Method) ? "PageView" : "ApiRequest",
-                            ContentType: "Route",
-                            Path: path,
-                            SessionId: sessionId,
-                            ActorId: actorId,
-                            Referrer: referrer,
-                            DurationMs: (int)sw.Elapsed.TotalMilliseconds,
-                            MetadataJson: $$"""{"method":"{{context.Request.Method}}","statusCode":{{context.Response.StatusCode}}}""",
-                            CorrelationId: correlationId));
-                    }
-                    catch (Exception ex)
-                    {
-                        sw.Stop();
-                        var actorId = context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
-                            ?? context.User?.Identity?.Name;
+                            var routeId = context.Request.RouteValues.TryGetValue("id", out var idVal) ? idVal?.ToString()
+                                : context.Request.RouteValues.TryGetValue("postId", out var postIdVal) ? postIdVal?.ToString()
+                                : context.Request.RouteValues.TryGetValue("slug", out var slugVal) ? slugVal?.ToString()
+                                : null;
 
-                        logService?.LogError(
-                            category: "UnhandledException",
-                            exception: ex,
-                            message: $"{context.Request.Method} {path} failed with unhandled exception.",
-                            metadata: new { Path = path, Method = context.Request.Method, DurationMs = sw.Elapsed.TotalMilliseconds },
-                            correlationId: correlationId,
-                            userId: actorId);
+                            var contentType = path.StartsWith("/api/posts", StringComparison.OrdinalIgnoreCase) && routeId is not null
+                                ? "Post"
+                                : path.StartsWith("/api/categories", StringComparison.OrdinalIgnoreCase) && routeId is not null
+                                    ? "Category"
+                                    : path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase) && routeId is not null
+                                        ? "User"
+                                        : "Route";
 
-                        throw;
+                            var eventType = ResolveEventType(context.Request.Method, path);
+
+                            tracker?.TrackPageEvent(new PageEventEntry(
+                                EventType: eventType,
+                                ContentType: contentType,
+                                Path: path,
+                                ContentId: routeId,
+                                SessionId: sessionId,
+                                ActorId: actorId,
+                                Referrer: referrer,
+                                DurationMs: (int)sw.Elapsed.TotalMilliseconds,
+                                MetadataJson: $$"""{"method":"{{context.Request.Method}}","statusCode":{{context.Response.StatusCode}}}""",
+                                CorrelationId: correlationId));
+                        }
+                        catch (Exception ex)
+                        {
+                            sw.Stop();
+                            RequestLogContext.RefreshUser(context.User);
+
+                            var actorId = context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
+                                ?? context.User?.FindFirstValue("sub")
+                                ?? context.User?.Identity?.Name;
+
+                            logService?.LogError(
+                                category: "UnhandledException",
+                                exception: ex,
+                                message: $"{context.Request.Method} {path} failed with unhandled exception.",
+                                metadata: new { Path = path, Method = context.Request.Method, DurationMs = sw.Elapsed.TotalMilliseconds },
+                                correlationId: correlationId,
+                                userId: actorId);
+
+                            throw;
+                        }
+                        finally
+                        {
+                            AnalyticsCorrelationContext.Current = previousCorrelation;
+                        }
                     }
                 });
             }
 
             next(app);
         };
+    }
+
+    private static string ResolveEventType(string method, string path)
+    {
+        if (path.EndsWith("/like", StringComparison.OrdinalIgnoreCase))
+            return HttpMethods.IsDelete(method) ? "Unlike" : "Like";
+        if (path.EndsWith("/share", StringComparison.OrdinalIgnoreCase))
+            return "Share";
+        if (path.EndsWith("/save", StringComparison.OrdinalIgnoreCase))
+            return "Save";
+        if (path.Contains("/comments", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsPost(method))
+            return "Comment";
+
+        return HttpMethods.IsGet(method) ? "PageView" : "ApiRequest";
     }
 }
