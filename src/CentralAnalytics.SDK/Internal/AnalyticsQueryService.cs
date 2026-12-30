@@ -38,14 +38,14 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
             query = query.Where(x => x.Message.Contains(filter.Search) || x.Category.Contains(filter.Search));
 
         if (filter.FromDate.HasValue)
-            query = query.Where(x => x.TimestampUtc >= filter.FromDate.Value);
+            query = query.Where(x => x.Timestamp >= filter.FromDate.Value);
 
         if (filter.ToDate.HasValue)
-            query = query.Where(x => x.TimestampUtc <= filter.ToDate.Value);
+            query = query.Where(x => x.Timestamp <= filter.ToDate.Value);
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderByDescending(x => x.TimestampUtc)
+            .OrderByDescending(x => x.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -81,14 +81,14 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
             query = query.Where(x => x.CorrelationId == filter.CorrelationId);
 
         if (filter.FromDate.HasValue)
-            query = query.Where(x => x.TimestampUtc >= filter.FromDate.Value);
+            query = query.Where(x => x.Timestamp >= filter.FromDate.Value);
 
         if (filter.ToDate.HasValue)
-            query = query.Where(x => x.TimestampUtc <= filter.ToDate.Value);
+            query = query.Where(x => x.Timestamp <= filter.ToDate.Value);
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderByDescending(x => x.TimestampUtc)
+            .OrderByDescending(x => x.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -127,14 +127,14 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
             query = query.Where(x => x.CorrelationId == filter.CorrelationId);
 
         if (filter.FromDate.HasValue)
-            query = query.Where(x => x.TimestampUtc >= filter.FromDate.Value);
+            query = query.Where(x => x.Timestamp >= filter.FromDate.Value);
 
         if (filter.ToDate.HasValue)
-            query = query.Where(x => x.TimestampUtc <= filter.ToDate.Value);
+            query = query.Where(x => x.Timestamp <= filter.ToDate.Value);
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .OrderByDescending(x => x.TimestampUtc)
+            .OrderByDescending(x => x.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -207,7 +207,7 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
         CancellationToken cancellationToken = default)
     {
         var periodDays = Math.Clamp(days, 1, 365);
-        var currentTo = DateTimeOffset.UtcNow;
+        var currentTo = DateTimeOffset.Now;
         var currentFrom = currentTo.AddDays(-periodDays);
         var previousFrom = currentFrom.AddDays(-periodDays);
 
@@ -222,8 +222,8 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
         if (!string.IsNullOrWhiteSpace(contentType))
             baseQuery = baseQuery.Where(x => x.ContentType == contentType);
 
-        var currentQuery = baseQuery.Where(x => x.TimestampUtc >= currentFrom && x.TimestampUtc <= currentTo);
-        var previousQuery = baseQuery.Where(x => x.TimestampUtc >= previousFrom && x.TimestampUtc < currentFrom);
+        var currentQuery = baseQuery.Where(x => x.Timestamp >= currentFrom && x.Timestamp <= currentTo);
+        var previousQuery = baseQuery.Where(x => x.Timestamp >= previousFrom && x.Timestamp < currentFrom);
 
         var currentCount = await currentQuery.LongCountAsync(cancellationToken);
         var previousCount = await previousQuery.LongCountAsync(cancellationToken);
@@ -262,10 +262,10 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
     {
         var periodDays = Math.Clamp(days, 1, 365);
         var limit = Math.Clamp(topCount, 1, 100);
-        var since = DateTimeOffset.UtcNow.AddDays(-periodDays);
+        var since = DateTimeOffset.Now.AddDays(-periodDays);
 
         var query = _db.PageEvents.AsNoTracking()
-            .Where(x => x.TimestampUtc >= since && x.ContentId != null);
+            .Where(x => x.Timestamp >= since && x.ContentId != null);
 
         if (!string.IsNullOrWhiteSpace(applicationName))
             query = query.Where(x => x.ApplicationName == applicationName);

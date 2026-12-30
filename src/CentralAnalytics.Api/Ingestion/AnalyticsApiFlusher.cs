@@ -83,7 +83,7 @@ public sealed class AnalyticsApiFlusher : BackgroundService
                     CorrelationId = x.CorrelationId,
                     Source = x.Source ?? "ApiIngest",
                     MetadataJson = x.MetadataJson,
-                    TimestampUtc = x.TimestampUtc ?? DateTime.Now
+                    Timestamp = x.TimestampUtc ?? DateTime.Now
                 });
                 await db.Set<OperationLogEntity>().AddRangeAsync(entities, ct);
             }
@@ -100,7 +100,7 @@ public sealed class AnalyticsApiFlusher : BackgroundService
                     ActorId = x.ActorId,
                     CorrelationId = x.CorrelationId,
                     ChangesJson = x.ChangesJson,
-                    TimestampUtc = x.TimestampUtc ?? DateTime.Now
+                    Timestamp = x.TimestampUtc ?? DateTime.Now
                 });
                 await db.Set<CrudAuditLogEntity>().AddRangeAsync(audits, ct);
             }

@@ -14,5 +14,5 @@ public sealed class PageEventEntity
     public int? DurationMs { get; set; }
     public string? MetadataJson { get; set; }
     public string? CorrelationId { get; set; }
-    public DateTimeOffset TimestampUtc { get; set; }
+    public DateTimeOffset Timestamp { get; set; }
 }

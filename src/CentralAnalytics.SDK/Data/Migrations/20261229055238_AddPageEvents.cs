@@ -29,7 +29,7 @@ namespace CentralAnalytics.SDK.Data.Migrations
                     DurationMs = table.Column<int>(type: "int", nullable: true),
                     MetadataJson = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     CorrelationId = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
-                    TimestampUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
+                    Timestamp = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -37,16 +37,16 @@ namespace CentralAnalytics.SDK.Data.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_PageEvents_ApplicationName_ContentType_TimestampUtc",
+                name: "IX_PageEvents_ApplicationName_ContentType_Timestamp",
                 schema: "analytics",
                 table: "PageEvents",
-                columns: new[] { "ApplicationName", "ContentType", "TimestampUtc" });
+                columns: new[] { "ApplicationName", "ContentType", "Timestamp" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_PageEvents_ContentId_EventType_TimestampUtc",
+                name: "IX_PageEvents_ContentId_EventType_Timestamp",
                 schema: "analytics",
                 table: "PageEvents",
-                columns: new[] { "ContentId", "EventType", "TimestampUtc" });
+                columns: new[] { "ContentId", "EventType", "Timestamp" });
         }
 
         /// <inheritdoc />

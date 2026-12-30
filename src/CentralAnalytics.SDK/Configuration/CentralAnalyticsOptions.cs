@@ -15,4 +15,17 @@ public class CentralAnalyticsOptions
     public bool AutoTrackRequests { get; set; } = true;
     public bool AutoMapEndpoints { get; set; } = true;
     public string EndpointsRoutePrefix { get; set; } = "/analytics";
+
+    public bool EnableCrudAuditing { get; set; } = true;
+
+    public string[] ExcludedAuditProperties { get; set; } =
+    [
+        "Password",
+    "PasswordHash",
+    "Token",
+    "AccessToken",
+    "RefreshToken",
+    "Secret",
+    "ApiKey"
+    ];
 }

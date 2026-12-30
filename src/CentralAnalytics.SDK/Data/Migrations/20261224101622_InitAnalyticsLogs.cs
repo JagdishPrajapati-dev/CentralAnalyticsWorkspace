@@ -27,7 +27,7 @@ namespace CentralAnalytics.SDK.Data.Migrations
                     ActorId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     CorrelationId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     ChangesJson = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    TimestampUtc = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    Timestamp = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -52,7 +52,7 @@ namespace CentralAnalytics.SDK.Data.Migrations
                     UserId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     Source = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     MetadataJson = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    TimestampUtc = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    Timestamp = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -60,16 +60,16 @@ namespace CentralAnalytics.SDK.Data.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_CrudAuditLogs_ApplicationName_EntityName_TimestampUtc",
+                name: "IX_CrudAuditLogs_ApplicationName_EntityName_Timestamp",
                 schema: "analytics",
                 table: "CrudAuditLogs",
-                columns: new[] { "ApplicationName", "EntityName", "TimestampUtc" });
+                columns: new[] { "ApplicationName", "EntityName", "Timestamp" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_OperationLogs_ApplicationName_TimestampUtc",
+                name: "IX_OperationLogs_ApplicationName_Timestamp",
                 schema: "analytics",
                 table: "OperationLogs",
-                columns: new[] { "ApplicationName", "TimestampUtc" });
+                columns: new[] { "ApplicationName", "Timestamp" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_OperationLogs_CorrelationId",

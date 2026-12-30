@@ -133,7 +133,7 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
                         UserId = log.UserId,
                         Source = log.Source,
                         MetadataJson = log.MetadataJson is null ? null : SecretRedactor.RedactAndCap(log.MetadataJson, _options.MaxTextLength),
-                        TimestampUtc = now
+                        Timestamp = now
                     });
                     break;
 
@@ -148,7 +148,7 @@ internal sealed class AnalyticsBatchFlusher : BackgroundService, IAppLogService
                         ActorId = audit.ActorId,
                         CorrelationId = audit.CorrelationId,
                         ChangesJson = audit.ChangesJson is null ? null : SecretRedactor.RedactAndCap(audit.ChangesJson, _options.MaxTextLength),
-                        TimestampUtc = now
+                        Timestamp = now
                     });
                     break;
             }

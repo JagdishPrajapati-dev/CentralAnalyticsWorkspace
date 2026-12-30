@@ -95,7 +95,7 @@ app.MapGet("/api/v1/analytics/logs", async (
 
     var total = await query.CountAsync(ct);
     var items = await query
-        .OrderByDescending(x => x.TimestampUtc)
+        .OrderByDescending(x => x.Timestamp)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync(ct);
@@ -120,7 +120,7 @@ app.MapGet("/api/v1/analytics/audits", async (
 
     var total = await query.CountAsync(ct);
     var items = await query
-        .OrderByDescending(x => x.TimestampUtc)
+        .OrderByDescending(x => x.Timestamp)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync(ct);

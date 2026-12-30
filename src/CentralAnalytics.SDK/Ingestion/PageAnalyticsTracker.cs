@@ -42,7 +42,7 @@ internal sealed class PageAnalyticsTracker : IPageAnalyticsTracker
                 ? entry.MetadataJson
                 : SecretRedactor.RedactAndCap(entry.MetadataJson, _maxTextLength),
             CorrelationId = entry.CorrelationId,
-            TimestampUtc = DateTimeOffset.UtcNow
+            Timestamp = DateTimeOffset.Now
         };
 
         _queue.PageEvents.Writer.TryWrite(entity);

@@ -61,12 +61,12 @@ namespace CentralAnalytics.SDK.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<DateTime>("TimestampUtc")
+                    b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApplicationName", "EntityName", "TimestampUtc");
+                    b.HasIndex("ApplicationName", "EntityName", "Timestamp");
 
                     b.ToTable("CrudAuditLogs", "analytics");
                 });
@@ -123,7 +123,7 @@ namespace CentralAnalytics.SDK.Data.Migrations
                     b.Property<int?>("StatusCode")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("TimestampUtc")
+                    b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("UserId")
@@ -134,7 +134,7 @@ namespace CentralAnalytics.SDK.Data.Migrations
 
                     b.HasIndex("CorrelationId");
 
-                    b.HasIndex("ApplicationName", "TimestampUtc");
+                    b.HasIndex("ApplicationName", "Timestamp");
 
                     b.ToTable("OperationLogs", "analytics");
                 });

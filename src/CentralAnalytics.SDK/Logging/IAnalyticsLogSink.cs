@@ -17,5 +17,5 @@ namespace CentralAnalytics.SDK.Logging
         string? CorrelationId,
         string? Source,
         string? MetadataJson,
-        DateTime TimestampUtc);
+        DateTime Timestamp);
 }

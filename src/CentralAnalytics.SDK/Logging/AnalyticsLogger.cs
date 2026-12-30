@@ -88,7 +88,7 @@ internal sealed class AnalyticsLogger : ILogger
                 CorrelationId: correlationId,
                 Source: "ILogger",
                 MetadataJson: metadataJson,
-                TimestampUtc: DateTime.Now);
+                Timestamp: DateTime.Now);
 
             if (!_sink.TryEnqueue(entry))
             {

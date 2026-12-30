@@ -31,7 +31,7 @@ public static class ModelBuilderExtensions
             e.Property(x => x.CorrelationId).HasMaxLength(100);
             e.Property(x => x.RequestPath).HasMaxLength(500);
             e.Property(x => x.UserId).HasMaxLength(100);
-            e.HasIndex(x => new { x.ApplicationName, x.TimestampUtc });
+            e.HasIndex(x => new { x.ApplicationName, x.Timestamp });
             e.HasIndex(x => x.CorrelationId);
         });
 
@@ -45,7 +45,7 @@ public static class ModelBuilderExtensions
             e.Property(x => x.RecordId).HasMaxLength(100);
             e.Property(x => x.ActorId).HasMaxLength(100);
             e.Property(x => x.CorrelationId).HasMaxLength(100);
-            e.HasIndex(x => new { x.ApplicationName, x.EntityName, x.TimestampUtc });
+            e.HasIndex(x => new { x.ApplicationName, x.EntityName, x.Timestamp });
         });
 
         modelBuilder.Entity<PageEventEntity>(entity =>
@@ -63,11 +63,11 @@ public static class ModelBuilderExtensions
             entity.Property(x => x.Referrer).HasMaxLength(1024);
             entity.Property(x => x.CorrelationId).HasMaxLength(128);
 
-            entity.HasIndex(x => new { x.ApplicationName, x.ContentType, x.TimestampUtc })
-                .HasDatabaseName("IX_PageEvents_ApplicationName_ContentType_TimestampUtc");
+            entity.HasIndex(x => new { x.ApplicationName, x.ContentType, x.Timestamp })
+                .HasDatabaseName("IX_PageEvents_ApplicationName_ContentType_Timestamp");
 
-            entity.HasIndex(x => new { x.ContentId, x.EventType, x.TimestampUtc })
-                .HasDatabaseName("IX_PageEvents_ContentId_EventType_TimestampUtc");
+            entity.HasIndex(x => new { x.ContentId, x.EventType, x.Timestamp })
+                .HasDatabaseName("IX_PageEvents_ContentId_EventType_Timestamp");
         });
 
         return modelBuilder;

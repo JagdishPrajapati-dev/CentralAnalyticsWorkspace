@@ -15,5 +15,5 @@ namespace CentralAnalytics.SDK.Data.Entities;
         public string? UserId { get; set; }
         public string Source { get; set; } = "Manual";
         public string? MetadataJson { get; set; }
-        public DateTime TimestampUtc { get; set; }
+        public DateTime Timestamp { get; set; }
     }

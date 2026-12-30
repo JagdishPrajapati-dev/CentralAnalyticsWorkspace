@@ -55,14 +55,14 @@ BEGIN
         [DurationMs]      INT                NULL,
         [MetadataJson]    NVARCHAR(MAX)      NULL,
         [CorrelationId]   NVARCHAR(128)      NULL,
-        [TimestampUtc]    DATETIMEOFFSET(7)  NOT NULL
+        [Timestamp]    DATETIMEOFFSET(7)  NOT NULL
     );
 
-    CREATE INDEX [IX_PageEvents_ApplicationName_ContentType_TimestampUtc]
-        ON [{_schemaName}].[PageEvents] ([ApplicationName], [ContentType], [TimestampUtc]);
+    CREATE INDEX [IX_PageEvents_ApplicationName_ContentType_Timestamp]
+        ON [{_schemaName}].[PageEvents] ([ApplicationName], [ContentType], [Timestamp]);
 
-    CREATE INDEX [IX_PageEvents_ContentId_EventType_TimestampUtc]
-        ON [{_schemaName}].[PageEvents] ([ContentId], [EventType], [TimestampUtc]);
+    CREATE INDEX [IX_PageEvents_ContentId_EventType_Timestamp]
+        ON [{_schemaName}].[PageEvents] ([ContentId], [EventType], [Timestamp]);
 END";
 
             await db.Database.ExecuteSqlRawAsync(sql, cancellationToken);

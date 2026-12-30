@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using CentralAnalytics.SDK.Auditing;
+using Microsoft.AspNetCore.Http;
 
 namespace CentralAnalytics.SDK.Extensions
 {
@@ -63,6 +65,11 @@ namespace CentralAnalytics.SDK.Extensions
             sp.GetRequiredService<ILogger<AnalyticsSchemaBootstrapper>>()));
 
             services.AddTransient<IStartupFilter, CentralAnalyticsStartupFilter>();
+
+            services.AddHttpContextAccessor();
+
+            services.AddSingleton<AnalyticsAuditSaveChangesInterceptor>();
+            services.AddHostedService<SdkAuditFlusher>();
 
             return services;
         }

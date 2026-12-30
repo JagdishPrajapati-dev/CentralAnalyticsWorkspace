@@ -61,12 +61,12 @@ namespace CentralAnalytics.SDK.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<DateTime>("TimestampUtc")
+                    b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApplicationName", "EntityName", "TimestampUtc");
+                    b.HasIndex("ApplicationName", "EntityName", "Timestamp");
 
                     b.ToTable("CrudAuditLogs", "analytics");
                 });
@@ -123,7 +123,7 @@ namespace CentralAnalytics.SDK.Data.Migrations
                     b.Property<int?>("StatusCode")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("TimestampUtc")
+                    b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("UserId")
@@ -134,7 +134,7 @@ namespace CentralAnalytics.SDK.Data.Migrations
 
                     b.HasIndex("CorrelationId");
 
-                    b.HasIndex("ApplicationName", "TimestampUtc");
+                    b.HasIndex("ApplicationName", "Timestamp");
 
                     b.ToTable("OperationLogs", "analytics");
                 });
@@ -193,16 +193,16 @@ namespace CentralAnalytics.SDK.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
-                    b.Property<DateTimeOffset>("TimestampUtc")
+                    b.Property<DateTimeOffset>("Timestamp")
                         .HasColumnType("datetimeoffset");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApplicationName", "ContentType", "TimestampUtc")
-                        .HasDatabaseName("IX_PageEvents_ApplicationName_ContentType_TimestampUtc");
+                    b.HasIndex("ApplicationName", "ContentType", "Timestamp")
+                        .HasDatabaseName("IX_PageEvents_ApplicationName_ContentType_Timestamp");
 
-                    b.HasIndex("ContentId", "EventType", "TimestampUtc")
-                        .HasDatabaseName("IX_PageEvents_ContentId_EventType_TimestampUtc");
+                    b.HasIndex("ContentId", "EventType", "Timestamp")
+                        .HasDatabaseName("IX_PageEvents_ContentId_EventType_Timestamp");
 
                     b.ToTable("PageEvents", "analytics");
                 });

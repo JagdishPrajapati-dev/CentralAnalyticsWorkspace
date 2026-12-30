@@ -2,18 +2,18 @@ using System.Diagnostics;
 using System.Security.Claims;
 using CentralAnalytics.SDK.Abstractions;
 using CentralAnalytics.SDK.Configuration;
+using CentralAnalytics.SDK.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 
 namespace CentralAnalytics.SDK.Internal;
 
 /// <summary>
-/// Automatically and silently wires CentralAnalytics request tracking and read-only
-/// /analytics/* endpoints into the host ASP.NET Core pipeline with zero code required
-/// in the host application's Program.cs.
+/// Automatically and silently wires CentralAnalytics request tracking into the
+/// host ASP.NET Core pipeline. Endpoint mapping is exposed via
+/// <c>MapCentralAnalyticsEndpoints()</c> so routes stay on the host endpoint graph.
 /// </summary>
 internal sealed class CentralAnalyticsStartupFilter : IStartupFilter
 {
@@ -31,73 +31,6 @@ internal sealed class CentralAnalyticsStartupFilter : IStartupFilter
             var prefix = string.IsNullOrWhiteSpace(_options.EndpointsRoutePrefix)
                 ? "/analytics"
                 : "/" + _options.EndpointsRoutePrefix.Trim('/');
-
-            if (_options.AutoMapEndpoints)
-            {
-                app.Map(prefix, branch =>
-                {
-                    branch.UseRouting();
-                    branch.UseEndpoints(endpoints =>
-                    {
-                        endpoints.MapGet("/logs", async (
-                            [AsParameters] LogQueryFilter filter,
-                            IAnalyticsQueryService queryService,
-                            CancellationToken ct) =>
-                            Results.Ok(await queryService.GetOperationLogsAsync(filter, ct)));
-
-                        endpoints.MapGet("/audits", async (
-                            [AsParameters] CrudAuditQueryFilter filter,
-                            IAnalyticsQueryService queryService,
-                            CancellationToken ct) =>
-                            Results.Ok(await queryService.GetCrudAuditLogsAsync(filter, ct)));
-
-                        endpoints.MapGet("/page-events", async (
-                            [AsParameters] PageEventQueryFilter filter,
-                            IAnalyticsQueryService queryService,
-                            CancellationToken ct) =>
-                            Results.Ok(await queryService.GetPageEventsAsync(filter, ct)));
-
-                        endpoints.MapGet("/insights/content", async (
-                            string contentType,
-                            string contentId,
-                            string? applicationName,
-                            IAnalyticsQueryService queryService,
-                            CancellationToken ct) =>
-                            Results.Ok(await queryService.GetContentInsightsAsync(contentType, contentId, applicationName, ct)));
-
-                        endpoints.MapGet("/insights/growth", async (
-                            string? eventType,
-                            string? contentType,
-                            string? applicationName,
-                            int? days,
-                            IAnalyticsQueryService queryService,
-                            CancellationToken ct) =>
-                            Results.Ok(await queryService.GetGrowthInsightsAsync(
-                                eventType,
-                                contentType,
-                                applicationName,
-                                days is null or <= 0 ? 7 : days.Value,
-                                ct)));
-
-                        endpoints.MapGet("/insights/top-content", async (
-                            string? contentType,
-                            string? applicationName,
-                            int? days,
-                            int? topCount,
-                            IAnalyticsQueryService queryService,
-                            CancellationToken ct) =>
-                            Results.Ok(await queryService.GetTopContentAsync(
-                                contentType,
-                                applicationName,
-                                days is null or <= 0 ? 30 : days.Value,
-                                topCount is null or <= 0 ? 10 : topCount.Value,
-                                ct)));
-
-                        endpoints.MapGet("/schema", (IAnalyticsQueryService queryService) =>
-                            Results.Ok(queryService.GetSchemaMetadata()));
-                    });
-                });
-            }
 
             if (_options.AutoTrackRequests)
             {
@@ -123,7 +56,6 @@ internal sealed class CentralAnalyticsStartupFilter : IStartupFilter
                     context.Items["CorrelationId"] = correlationId;
                     context.Response.Headers.TryAdd("X-Correlation-Id", correlationId);
 
-                    var actorId = context.User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User?.Identity?.Name;
                     var sessionId = context.Request.Headers["X-Session-Id"].FirstOrDefault();
                     var referrer = context.Request.Headers.Referer.FirstOrDefault();
                     var tracker = context.RequestServices.GetService(typeof(IPageAnalyticsTracker)) as IPageAnalyticsTracker;
@@ -134,6 +66,23 @@ internal sealed class CentralAnalyticsStartupFilter : IStartupFilter
                     {
                         await nextMiddleware();
                         sw.Stop();
+
+                        RequestLogContext.RefreshUser(context.User);
+
+                        var actorId = context.User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User?.Identity?.Name;
+                        
+                        var routeId = context.Request.RouteValues.TryGetValue("id", out var idVal) ? idVal?.ToString()
+                            : context.Request.RouteValues.TryGetValue("postId", out var postIdVal) ? postIdVal?.ToString()
+                            : context.Request.RouteValues.TryGetValue("slug", out var slugVal) ? slugVal?.ToString()
+                            : null;
+                        
+                        var contentType = path.StartsWith("/api/posts", StringComparison.OrdinalIgnoreCase) && routeId is not null
+                            ? "Post"
+                            : path.StartsWith("/api/categories", StringComparison.OrdinalIgnoreCase) && routeId is not null
+                                ? "Category"
+                                : path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase) && routeId is not null
+                                    ? "User"
+                                    : "Route";
 
                         tracker?.TrackPageEvent(new PageEventEntry(
                             EventType: HttpMethods.IsGet(context.Request.Method) ? "PageView" : "ApiRequest",
@@ -149,6 +98,8 @@ internal sealed class CentralAnalyticsStartupFilter : IStartupFilter
                     catch (Exception ex)
                     {
                         sw.Stop();
+                        var actorId = context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
+                            ?? context.User?.Identity?.Name;
 
                         logService?.LogError(
                             category: "UnhandledException",
