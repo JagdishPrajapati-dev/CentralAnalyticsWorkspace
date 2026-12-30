@@ -10,38 +10,57 @@ on:
       - 'src/CentralAnalytics.SDK/**'
       - 'version.json'
       - 'Directory.Build.props'
+
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
+      # Checkout complete Git history
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
+      # Install .NET 10
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
+      # Install Nerdbank CLI
+      - name: Install Nerdbank.GitVersioning CLI
+        run: dotnet tool install --global nbgv
+
+      # Add global tools to PATH
+      - name: Add .NET tools to PATH
+        run: echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
+
+      # Display calculated version
+      - name: Display calculated version
+        run: nbgv get-version
+
+      # Restore dependencies
       - name: Restore
         run: dotnet restore src/CentralAnalytics.SDK/CentralAnalytics.SDK.csproj
 
-      - name: Display calculated version
-        run: dotnet tool run nbgv get-version
-        continue-on-error: true
-
+      # Build SDK
       - name: Build SDK
         run: dotnet build src/CentralAnalytics.SDK/CentralAnalytics.SDK.csproj -c Release --no-restore
 
+      # Generate NuGet package
       - name: Pack SDK
         run: dotnet pack src/CentralAnalytics.SDK/CentralAnalytics.SDK.csproj -c Release --no-build -o ./artifacts
 
+      # Upload package
       - name: Upload NuGet package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: CentralAnalytics-SDK
           path: artifacts/*.nupkg
+          if-no-files-found: error
