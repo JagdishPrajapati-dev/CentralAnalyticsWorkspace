@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Data.Entities;
+using CentralAnalytics.SDK.Data.Entities;
 using CentralAnalytics.SDK.Entities;
 
 namespace CentralAnalytics.SDK.Abstractions;

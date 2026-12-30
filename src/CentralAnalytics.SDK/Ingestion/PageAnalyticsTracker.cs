@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Abstractions;
+using CentralAnalytics.SDK.Abstractions;
 using CentralAnalytics.SDK.Configuration;
 using CentralAnalytics.SDK.Entities;
 using CentralAnalytics.SDK.Internal;

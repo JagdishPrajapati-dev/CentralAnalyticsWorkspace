@@ -4,6 +4,7 @@ using CentralAnalytics.SDK.Data;
 using CentralAnalytics.SDK.Ingestion;
 using CentralAnalytics.SDK.Internal;
 using CentralAnalytics.SDK.Logging;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -60,6 +61,8 @@ namespace CentralAnalytics.SDK.Extensions
             sp.GetRequiredService<IServiceScopeFactory>(),
             schema,
             sp.GetRequiredService<ILogger<AnalyticsSchemaBootstrapper>>()));
+
+            services.AddTransient<IStartupFilter, CentralAnalyticsStartupFilter>();
 
             return services;
         }

@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Configuration;
+using CentralAnalytics.SDK.Configuration;
 using CentralAnalytics.SDK.Data.Entities;
 using CentralAnalytics.SDK.Entities;
 using CentralAnalytics.SDK.Extensions;

@@ -1,4 +1,4 @@
-﻿using CentralAnalytics.SDK.Extensions;
+using CentralAnalytics.SDK.Extensions;
 using Microsoft.EntityFrameworkCore;
 using UserSampleApi.Models;
 
