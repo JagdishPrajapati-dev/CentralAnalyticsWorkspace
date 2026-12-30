@@ -1,0 +1,47 @@
+name: CentralAnalytics SDK Build
+
+on:
+  push:
+    branches:
+      - master
+      - main
+      - feature/**
+    paths:
+      - 'src/CentralAnalytics.SDK/**'
+      - 'version.json'
+      - 'Directory.Build.props'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore src/CentralAnalytics.SDK/CentralAnalytics.SDK.csproj
+
+      - name: Display calculated version
+        run: dotnet tool run nbgv get-version
+        continue-on-error: true
+
+      - name: Build SDK
+        run: dotnet build src/CentralAnalytics.SDK/CentralAnalytics.SDK.csproj -c Release --no-restore
+
+      - name: Pack SDK
+        run: dotnet pack src/CentralAnalytics.SDK/CentralAnalytics.SDK.csproj -c Release --no-build -o ./artifacts
+
+      - name: Upload NuGet package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CentralAnalytics-SDK
+          path: artifacts/*.nupkg
