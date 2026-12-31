@@ -175,11 +175,11 @@ internal sealed class AnalyticsQueryService : IAnalyticsQueryService
         long CountOf(params string[] names) =>
             names.Sum(n => breakdown.TryGetValue(n, out var c) ? c : 0L);
 
-        var views = CountOf("PageView", "page_view", "View", "view", "Impression", "impression");
-        var likes = CountOf("Like", "like", "Liked", "liked");
-        var comments = CountOf("Comment", "comment", "Commented", "commented");
-        var shares = CountOf("Share", "share", "Shared", "shared");
-        var saves = CountOf("Save", "save", "Saved", "saved", "Bookmark", "bookmark");
+        var views = CountOf("PageView", "page_view", "View", "Impression");
+        var likes = CountOf("Like", "Liked");
+        var comments = CountOf("Comment", "Commented");
+        var shares = CountOf("Share", "Shared");
+        var saves = CountOf("Save", "Saved", "Bookmark");
         var totalEngagement = likes + comments + shares + saves;
         var denominator = reach > 0 ? reach : views;
         var engagementRate = denominator > 0 ? Math.Round((double)totalEngagement / denominator * 100d, 2) : 0d;
